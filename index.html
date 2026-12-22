@@ -127,13 +127,20 @@ p{margin:0}a{color:var(--petroleo)}
 </div></section>
 
 <style>
-.linha{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.linha{position:relative;isolation:isolate;list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .linha li{position:relative;padding:34px 26px 0 0}
-.linha li::before{content:"";position:absolute;top:7px;left:0;right:0;height:2px;background:linear-gradient(var(--petroleo),var(--petroleo)) 0 0/calc(var(--q,1)*100%) 100% no-repeat #B9C8BC}
+.linha li::before{content:"";position:absolute;top:7px;left:0;right:0;height:2px;background:linear-gradient(var(--petroleo),var(--petroleo)) 0 0/calc(var(--q,1)*100%) 100% no-repeat #B9C8BC;transition:background-size .7s linear}
 .linha li::after{content:"";position:absolute;top:0;left:0;width:16px;height:16px;border-radius:50%;background:var(--petroleo);box-shadow:0 0 0 5px var(--salvia);transition:background .35s,transform .45s cubic-bezier(.3,1.6,.5,1)}
+.linha li::after{z-index:2}
+.js .linha::before{content:"";position:absolute;z-index:1;top:5px;left:0;right:0;height:6px;border-radius:6px;opacity:0;transition:opacity .4s;background:linear-gradient(90deg,#C46A4800,#C46A48 88%,#DEA46E) -200px 0/200px 100% no-repeat}
+.js .linha.corre::before{opacity:1;animation:luz 6s linear infinite}
+.js .linha.corre li::after{animation:pulsa 6s linear infinite;animation-delay:calc(var(--f,0)*6s)}
+@keyframes luz{to{background-position:calc(100% + 200px) 0}}
+@keyframes luzv{to{background-position:0 calc(100% + 160px)}}
+@keyframes pulsa{0%{transform:scale(1);background:var(--petroleo)}3%{transform:scale(1.55);background:var(--terra)}15%{transform:scale(1);background:var(--petroleo)}}
 .js .linha li:not(.ok)::after{background:#B9C8BC;transform:scale(.62)}
 .js .linha li small,.js .linha li h3,.js .linha li p{transition:opacity .5s,transform .5s}.js .linha li:not(.ok) :is(small,h3,p){opacity:.38;transform:translateY(8px)}
-.linha li.ok:last-child::after,html:not(.js) .linha li:last-child::after{background:var(--terra)}
+html:not(.js) .linha li:last-child::after{background:var(--terra)}
 .linha small{font-size:14px;font-weight:600;color:var(--petroleo)}.linha h3{margin:4px 0 8px}.linha p{font-size:16px}
 .painel{background:#fff;border-top:2px solid var(--petroleo);border-radius:0 0 6px 6px;padding:clamp(26px,3.4vw,42px);margin-top:56px}
 .painel h3{font-size:30px}.painel>p{margin-top:8px;max-width:40em}
@@ -141,7 +148,7 @@ p{margin:0}a{color:var(--petroleo)}
 .itens li{display:flex;align-items:center;gap:14px;border:1px solid var(--linha);border-radius:6px;padding:14px 16px;font-weight:600;color:var(--petroleo);font-size:16px;line-height:1.3}
 .ic{flex:none;width:42px;height:42px;border-radius:50%;background:var(--salvia);display:grid;place-items:center}
 .ic svg{width:21px;height:21px;fill:none;stroke:var(--petroleo);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:860px){.linha{grid-template-columns:1fr}.linha li{padding:0 0 30px 38px}.linha li::before{top:6px;bottom:0;right:auto;left:7px;width:2px;height:auto;background-size:100% calc(var(--q,1)*100%)}.linha li:last-child{padding-bottom:0}.linha li:last-child::before{display:none}.linha li::after{top:5px}.itens{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){.linha{grid-template-columns:1fr}.linha li{padding:0 0 30px 38px}.linha li::before{top:6px;bottom:0;right:auto;left:7px;width:2px;height:auto;background-size:100% calc(var(--q,1)*100%)}.js .linha::before{top:6px;right:auto;left:5px;width:6px;height:var(--alt,80%);background:linear-gradient(#C46A4800,#C46A48 88%,#DEA46E) 0 -160px/100% 160px no-repeat}.js .linha.corre::before{animation-name:luzv}.linha li:last-child{padding-bottom:0}.linha li:last-child::before{display:none}.linha li::after{top:5px}.itens{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.itens{grid-template-columns:1fr}}
 </style>
 <section class="salvia faixa-cor" id="como"><div class="w">
@@ -322,16 +329,28 @@ if (document.documentElement.classList.contains('js')) {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -9% 0px', threshold: .08});
   document.querySelectorAll('.rev').forEach(el => el.closest('.cred') ? el.classList.add('on') : io.observe(el));
   const passos = [...document.querySelectorAll('.linha li')], linha = document.querySelector('.linha'), faixas = document.querySelectorAll('.faixa-cor'), prog = document.querySelector('.prog');
+  // Linha do tempo: desenha etapa por etapa ao aparecer e depois fica com uma luz correndo sem parar
+  let tempos = [];
+  const mede = () => {
+    const L = linha.getBoundingClientRect(), vert = innerWidth <= 860, fim = passos[3].getBoundingClientRect().top - L.top;
+    linha.style.setProperty('--alt', fim + 'px');
+    passos.forEach(li => { const b = li.getBoundingClientRect(), pos = vert ? b.top - L.top : b.left - L.left, tot = vert ? fim : L.width, c = vert ? 160 : 200;
+      li.style.setProperty('--f', ((pos + c * .5) / (tot + c * 2)).toFixed(3)); });
+  };
+  const zera = () => { tempos.forEach(clearTimeout); tempos = []; linha.classList.remove('corre'); passos.forEach(li => { li.classList.remove('ok'); li.style.setProperty('--q', 0); }); };
+  const roda = () => {
+    zera(); mede();
+    passos.forEach((li, i) => tempos.push(setTimeout(() => { li.classList.add('ok'); li.style.setProperty('--q', 1); }, 250 + i * 700)));
+    tempos.push(setTimeout(() => linha.classList.add('corre'), 3200));
+  };
+  zera();
+  new IntersectionObserver(([e]) => e.isIntersecting ? roda() : zera(), {rootMargin: '-12% 0px -18% 0px'}).observe(linha);
+  addEventListener('resize', mede);
   const lim = v => Math.max(0, Math.min(1, v));
   let espera = false;
   const mover = () => {
     espera = false;
-    const h = innerHeight, r = linha.getBoundingClientRect(), vert = matchMedia('(max-width:860px)').matches;
-    const p = vert ? lim((h * .72 - r.top) / r.height) : lim((h * .86 - r.top) / (h * .5));
-    passos.forEach((li, i) => {
-      const q = vert ? lim((h * .72 - li.getBoundingClientRect().top) / li.offsetHeight) : lim(p * 4 - i);
-      li.style.setProperty('--q', q.toFixed(3)); li.classList.toggle('ok', q > .02);
-    });
+    const h = innerHeight;
     faixas.forEach(f => f.style.setProperty('--e', lim((h - f.getBoundingClientRect().top) / (h * .6)).toFixed(3)));
     prog.style.setProperty('--s', lim(scrollY / (document.documentElement.scrollHeight - h)).toFixed(4));
   };
